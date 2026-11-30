@@ -42,3 +42,39 @@ export async function fetchAllTasks(client = supabase): Promise<any[]> {
 
   return all;
 }
+
+/**
+ * Paginates seamlessly to fetch all rows from tracker_task_progress
+ * (bypassing Supabase PostgREST's 1,000-row per-request cap).
+ */
+export async function fetchAllProgress(
+  client = supabase,
+  selectColumns = '*'
+): Promise<any[]> {
+  const PAGE_SIZE = 1000;
+  const all: any[] = [];
+  let from = 0;
+  let hasMore = true;
+
+  while (hasMore) {
+    const { data, error } = await client
+      .from('tracker_task_progress')
+      .select(selectColumns)
+      .order('task_id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      console.warn('Progress pagination fetch notice:', error);
+      break;
+    }
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE_SIZE) {
+      hasMore = false;
+    } else {
+      from += PAGE_SIZE;
+    }
+  }
+
+  return all;
+}

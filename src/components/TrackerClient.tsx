@@ -18,7 +18,7 @@ import {
   filterTreeByCompletion,
   filterTreeByTeam,
 } from '@/lib/calc';
-import { supabase, fetchAllTasks } from '@/lib/supabase';
+import { supabase, fetchAllTasks, fetchAllProgress } from '@/lib/supabase';
 import { consolidateTeamName } from '@/lib/nameNormalizer';
 import {
   Search,
@@ -275,14 +275,10 @@ export function TrackerClient({
   // Reload data from Supabase
   const refreshData = useCallback(async () => {
     try {
-      const tData = await fetchAllTasks(supabase);
-
-      const { data: pData, error: pErr } = await supabase
-        .from('tracker_task_progress')
-        .select('*')
-        .limit(5000);
-
-      if (pErr) console.warn('Refresh progress notice:', pErr);
+      const [tData, pData] = await Promise.all([
+        fetchAllTasks(supabase),
+        fetchAllProgress(supabase),
+      ]);
 
       if (tData && tData.length > 0) setDbTasks([...tData]);
       if (pData) setDbProgress([...pData]);
@@ -888,6 +884,20 @@ export function TrackerClient({
       }
 
       const count = Object.keys(pendingTicks).length;
+      const nowIso = new Date().toISOString();
+      setDbProgress((prev) => {
+        const nextMap = new Map(prev.map((p) => [p.task_id, p]));
+        for (const c of changes) {
+          nextMap.set(c.task_id, {
+            task_id: c.task_id,
+            project_id: c.project_id,
+            done_by_name: c.done_by_name,
+            ticked_at: c.ticked_at,
+            saved_at: nowIso,
+          });
+        }
+        return Array.from(nextMap.values());
+      });
       updatePending({});
       await refreshData();
       setAutoSyncMessage(`Successfully saved and locked ${count} ${count === 1 ? 'stage' : 'stages'}`);

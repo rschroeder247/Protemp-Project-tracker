@@ -5,6 +5,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { fetchAllProgress } from './supabase';
 
 export interface RawProjectTask {
   id: string;
@@ -143,9 +144,10 @@ export async function syncProjectTreeToSupabase(
   );
 
   if (completedLeafTasks.length > 0) {
-    const { data: existingProg } = await supabase
-      .from('tracker_task_progress')
-      .select('task_id, done_by_name, ticked_at');
+    const existingProg = await fetchAllProgress(
+      supabase,
+      'task_id, done_by_name, ticked_at'
+    );
 
     const existingMap = new Map((existingProg || []).map((p) => [p.task_id, p]));
 

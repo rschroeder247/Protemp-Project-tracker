@@ -1,4 +1,4 @@
-import { supabase, fetchAllTasks } from './supabase';
+import { supabase, fetchAllTasks, fetchAllProgress } from './supabase';
 
 export interface BackupProgressRecord {
   taskId: string;
@@ -54,14 +54,8 @@ export async function generateBackupCsv(): Promise<{
   // 1. Fetch all tasks across the entire project (all 3,961+ rows)
   const allTasks = await fetchAllTasks(supabase);
 
-  // 2. Fetch all progress records
-  const { data: progressList, error: pErr } = await supabase
-    .from('tracker_task_progress')
-    .select('*');
-
-  if (pErr) {
-    throw new Error(`Failed to load progress records: ${pErr.message}`);
-  }
+  // 2. Fetch all progress records (paginated beyond 1,000 rows)
+  const progressList = await fetchAllProgress(supabase);
 
   const progressMap = new Map<string, any>();
   for (const p of progressList || []) {

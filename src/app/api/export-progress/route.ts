@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { supabase, fetchAllProgress } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,14 +8,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const format = searchParams.get('format') || 'json';
 
-    // Query all completed/locked progress joined with tasks (selecting only needed columns)
-    const { data: progressRows, error: pErr } = await supabase
-      .from('tracker_task_progress')
-      .select('task_id, project_id, done_by_name, ticked_at, saved_at, tracker_tasks(name, wbs, quoted_hours)');
-
-    if (pErr) {
-      return NextResponse.json({ error: pErr.message }, { status: 500 });
-    }
+    // Query all completed/locked progress joined with tasks (paginated past 1,000 rows)
+    const progressRows = await fetchAllProgress(
+      supabase,
+      'task_id, project_id, done_by_name, ticked_at, saved_at, tracker_tasks(name, wbs, quoted_hours)'
+    );
 
     const items = (progressRows || []).map((row: any) => {
       const task = Array.isArray(row.tracker_tasks) ? row.tracker_tasks[0] : row.tracker_tasks;

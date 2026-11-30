@@ -33,7 +33,7 @@ import {
 import { LockScreen } from '@/components/LockScreen';
 import { AdminBackupRestoreModal } from '@/components/AdminBackupRestoreModal';
 import { UserRole } from '@/lib/types';
-import { supabase } from '@/lib/supabase';
+import { supabase, fetchAllProgress } from '@/lib/supabase';
 import { parsePersons, consolidateTeamName, matchesPersonOrTeam } from '@/lib/nameNormalizer';
 
 interface ReportsClientProps {
@@ -127,11 +127,7 @@ export function ReportsClient({
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const { data: pData } = await supabase
-        .from('tracker_task_progress')
-        .select('*')
-        .order('ticked_at', { ascending: false })
-        .limit(5000);
+      const pData = await fetchAllProgress(supabase);
       if (pData) setDbProgress(pData);
     } catch (e) {
       console.warn('Refresh error:', e);

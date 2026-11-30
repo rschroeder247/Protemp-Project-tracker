@@ -1,5 +1,5 @@
 import { TrackerClient } from '@/components/TrackerClient';
-import { supabase, fetchAllTasks } from '@/lib/supabase';
+import { fetchAllTasks, fetchAllProgress } from '@/lib/supabase';
 
 export const revalidate = 0; // Fresh on every request
 
@@ -8,12 +8,10 @@ export default async function Page() {
   let initialDbProgress: any[] = [];
 
   try {
-    const tasks = await fetchAllTasks();
-
-    const { data: progress } = await supabase
-      .from('tracker_task_progress')
-      .select('*')
-      .limit(5000);
+    const [tasks, progress] = await Promise.all([
+      fetchAllTasks(),
+      fetchAllProgress(),
+    ]);
 
     if (tasks) initialDbTasks = tasks;
     if (progress) initialDbProgress = progress || [];

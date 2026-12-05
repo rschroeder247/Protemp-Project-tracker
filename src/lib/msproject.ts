@@ -138,6 +138,35 @@ export async function syncProjectTreeToSupabase(
     }
   }
 
+  // 3c. Prune entire subprojects that were removed from Master Project
+  if ((projectName === 'Master Project' || fullyExportedProjectIds.length >= 2) && rows.length > 50) {
+    const activeProjectIds = new Set(projRows.map((p) => p.id));
+    const { data: allDbProjects } = await supabase
+      .from('tracker_projects')
+      .select('id, is_subproject');
+
+    const removedSubprojectIds = (allDbProjects || [])
+      .filter((p: any) => p.is_subproject && !activeProjectIds.has(p.id))
+      .map((p: any) => p.id);
+
+    if (removedSubprojectIds.length > 0) {
+      await supabase
+        .from('tracker_task_progress')
+        .delete()
+        .in('project_id', removedSubprojectIds);
+
+      await supabase
+        .from('tracker_tasks')
+        .delete()
+        .in('project_id', removedSubprojectIds);
+
+      await supabase
+        .from('tracker_projects')
+        .delete()
+        .in('id', removedSubprojectIds);
+    }
+  }
+
   // 4. Also sync progress for leaf tasks that are 100% complete in MS Project
   const completedLeafTasks = tasks.filter(
     (t) => !t.isSummary && (t.percentComplete || 0) >= 100

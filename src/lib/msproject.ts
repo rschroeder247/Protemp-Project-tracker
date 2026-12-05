@@ -68,21 +68,15 @@ export async function syncProjectTreeToSupabase(
     };
   });
 
-  // 3. Batch upsert in parallel chunks
-  const CHUNK_SIZE = 1000;
-  const chunks: (typeof rows)[] = [];
+  // 3. Batch upsert in smaller chunks sequentially to avoid Supabase 520/payload limits
+  const CHUNK_SIZE = 250;
   for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-    chunks.push(rows.slice(i, i + CHUNK_SIZE));
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    const { error } = await supabase.from('tracker_tasks').upsert(chunk);
+    if (error) {
+      throw new Error(`Failed to upsert tasks chunk ${i / CHUNK_SIZE}: ${error.message}`);
+    }
   }
-
-  await Promise.all(
-    chunks.map(async (chunk, idx) => {
-      const { error } = await supabase.from('tracker_tasks').upsert(chunk);
-      if (error) {
-        throw new Error(`Failed to upsert tasks chunk ${idx}: ${error.message}`);
-      }
-    })
-  );
 
   // 3b. Automatically prune deleted/obsolete tasks that no longer exist in MS Project
   // Only prune for subprojects that actually had their full child tree exported (> 1 tasks)
